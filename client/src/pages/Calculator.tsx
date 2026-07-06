@@ -559,9 +559,11 @@ export default function Calculator() {
               <AccordionContent className="text-sm space-y-3 text-muted-foreground pb-5 leading-relaxed">
                 <p>
                   LCOE is computed as <code className="text-xs bg-muted px-1 rounded">(Σ PV of costs) / (Σ PV of energy)</code> over
-                  the plant's economic life. All flows discounted at the user's WACC. Construction spending
-                  is spread linearly across the construction period and discounted individually. O&M and fuel
-                  escalate at the inflation rate.
+                  the plant's economic life. All flows discounted to year 0 at the user's WACC.
+                  Construction spending is spread linearly across years 0..(cy−1); commercial operation begins in year cy.
+                  Operating flows (O&M, fuel, energy) run from year cy+1 through cy+life, so extending construction
+                  pushes revenue further into the discount well — the standard mechanism by which cost overruns
+                  compound (“interest during construction”). O&M and fuel escalate at the inflation rate.
                 </p>
                 <p>
                   <strong className="text-foreground">Nuclear fuel cycle</strong> — sum of mining, conversion,

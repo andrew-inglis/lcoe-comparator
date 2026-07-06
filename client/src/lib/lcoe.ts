@@ -105,46 +105,53 @@ export function computeNuclearLCOE(
   const infl = f.inflationRate / 100;
   const life = n.economicLifeYears;
 
-  const totalCapex = n.overnightCapex * (1 + n.contingency / 100); // $/kW
+  const totalCapex = n.overnightCapex * (1 + n.contingency / 100); // $/kW (overnight)
   const decomPerKW = n.decommissioning;
 
   // Annual generation per kW (MWh/kW-yr)
   const annualMWhPerKW = 8.76 * n.capacityFactor;
 
-  // Present value of energy over life (MWh/kW, discounted)
+  // Construction period. Timeline: years 0..cy-1 = construction spending,
+  // COD (commercial operation date) = year cy, operations run years cy..cy+life-1.
+  const cy = Math.max(1, Math.floor(n.constructionYears));
+
+  // Present value of energy over life — first operating year is (cy+1) years after y=0
   let energyPV = 0;
   for (let y = 1; y <= life; y++) {
-    energyPV += pv(annualMWhPerKW, y, r);
+    energyPV += pv(annualMWhPerKW, cy + y, r);
   }
 
-  // CAPEX spread over construction period, discounted to year 0
+  // CAPEX spread over construction — each year's spend accrues interest during
+  // construction (IDC) until COD. Longer construction => larger effective CAPEX.
+  // Equivalently we PV each spend to year 0 using the standard discount factor;
+  // because operating flows are also referenced to year 0 with COD pushed out,
+  // this correctly imposes an IDC penalty on longer builds relative to O&M.
   let capexPV = 0;
-  const cy = Math.max(1, Math.floor(n.constructionYears));
   const capexPerYear = totalCapex / cy;
   for (let y = 0; y < cy; y++) {
     capexPV += pv(capexPerYear, y, r);
   }
 
-  // Fixed O&M — $/kW-yr, PV over life (starting after construction)
+  // Fixed O&M — $/kW-yr, escalates with inflation, starts at year cy+1
   let fixedOMPV = 0;
   for (let y = 1; y <= life; y++) {
-    fixedOMPV += pv(n.fixedOM * Math.pow(1 + infl, y - 1), cy + y - 1, r);
+    fixedOMPV += pv(n.fixedOM * Math.pow(1 + infl, y - 1), cy + y, r);
   }
 
   // Variable O&M — $/MWh × annual MWh/kW
   let varOMPV = 0;
   for (let y = 1; y <= life; y++) {
-    varOMPV += pv(n.variableOM * annualMWhPerKW * Math.pow(1 + infl, y - 1), cy + y - 1, r);
+    varOMPV += pv(n.variableOM * annualMWhPerKW * Math.pow(1 + infl, y - 1), cy + y, r);
   }
 
   // Fuel — sum of cycle components, $/MWh × MWh
   const fuelPerMWh = n.mining + n.conversion + n.enrichment + n.fabrication + n.wasteDisposal;
   let fuelPV = 0;
   for (let y = 1; y <= life; y++) {
-    fuelPV += pv(fuelPerMWh * annualMWhPerKW * Math.pow(1 + infl, y - 1), cy + y - 1, r);
+    fuelPV += pv(fuelPerMWh * annualMWhPerKW * Math.pow(1 + infl, y - 1), cy + y, r);
   }
 
-  // Decommissioning — sinking fund equivalent, PV back to y=0
+  // Decommissioning — lump sum at end of operating life (cy + life)
   const decomPV = pv(decomPerKW, cy + life, r);
 
   // Externalities
@@ -153,7 +160,7 @@ export function computeNuclearLCOE(
     const carbonCost = (e.nuclearCarbonIntensity / 1000) * e.carbonPrice; // $/MWh
     const totalExtPerMWh = carbonCost + e.nuclearWastePremium + e.nuclearAccidentRisk;
     for (let y = 1; y <= life; y++) {
-      extPV += pv(totalExtPerMWh * annualMWhPerKW, cy + y - 1, r);
+      extPV += pv(totalExtPerMWh * annualMWhPerKW, cy + y, r);
     }
   }
 
@@ -239,6 +246,7 @@ export function computeGeothermalLCOE(
   let makeupPV = 0;
   let extPV = 0;
 
+  // Construction spending in years 0..cy-1, commercial operation from year cy.
   for (let y = 0; y < cy; y++) capexPV += pv(capexPerYear, y, r);
 
   for (let y = 1; y <= life; y++) {
@@ -247,19 +255,20 @@ export function computeGeothermalLCOE(
     const capacityMult = Math.pow(1 - declineRate, cycleYear);
     const annual = baseAnnualMWhPerKW * capacityMult;
 
-    energyPV += pv(annual, cy + y - 1, r);
-    fixedOMPV += pv(g.fixedOM * Math.pow(1 + infl, y - 1), cy + y - 1, r);
-    varOMPV += pv(g.variableOM * annual * Math.pow(1 + infl, y - 1), cy + y - 1, r);
+    // First operating year is (cy+1) years after y=0
+    energyPV += pv(annual, cy + y, r);
+    fixedOMPV += pv(g.fixedOM * Math.pow(1 + infl, y - 1), cy + y, r);
+    varOMPV += pv(g.variableOM * annual * Math.pow(1 + infl, y - 1), cy + y, r);
 
     if (g.makeupWells > 0 && y % makeupInterval === 0 && y < life) {
       const makeupCostThisYear = (g.drillingCostPerWell / successAdj * 1e6) / (g.netCapacityMW * 1000);
-      makeupPV += pv(makeupCostThisYear, cy + y - 1, r);
+      makeupPV += pv(makeupCostThisYear, cy + y, r);
     }
 
     if (e) {
       const carbonCost = (e.geothermalCarbonIntensity / 1000) * e.carbonPrice;
       const totalExtPerMWh = carbonCost + e.geothermalLandWater;
-      extPV += pv(totalExtPerMWh * annual, cy + y - 1, r);
+      extPV += pv(totalExtPerMWh * annual, cy + y, r);
     }
   }
 
