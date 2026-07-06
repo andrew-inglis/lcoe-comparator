@@ -165,7 +165,7 @@ export default function Calculator() {
           />
           <SummaryCard
             title="Geothermal (EGS)"
-            subtitle={`${geo.netCapacityMW} MW · ${geo.economicLifeYears}-yr life · ${(geo.capacityFactor * 100).toFixed(0)}% CF`}
+            subtitle={`${geo.netCapacityMW.toFixed(0)} MW (${geo.wellsRequired}×${geo.capacityPerWellMW} MW/well) · ${geo.economicLifeYears}-yr life · ${(geo.capacityFactor * 100).toFixed(0)}% CF`}
             breakdown={gBase.breakdown}
             variant="geothermal"
           />
@@ -484,9 +484,13 @@ export default function Calculator() {
                       min={2} max={25} step={0.25} unit="$M"
                       hint="Fervo, Utah FORGE recent wells: $5–12M. Deep granite trends higher." />
                     <ParamSlider label="Wells required" value={geo.wellsRequired} accent="geothermal"
-                      onChange={(v) => setGeo({ ...geo, wellsRequired: v })}
-                      min={4} max={40} step={1} unit="wells"
-                      hint="Production + injection. Typical EGS: 8–16 for 40–75 MW." />
+                      onChange={(v) => setGeo({ ...geo, wellsRequired: v, netCapacityMW: v * geo.capacityPerWellMW })}
+                      min={1} max={40} step={1} unit="wells"
+                      hint="Production + injection. Typical EGS: 8–16 for 40–75 MW. Single-well concepts (closed-loop, superhot) possible." />
+                    <ParamSlider label="Capacity per well" value={geo.capacityPerWellMW} accent="geothermal"
+                      onChange={(v) => setGeo({ ...geo, capacityPerWellMW: v, netCapacityMW: geo.wellsRequired * v })}
+                      min={1} max={200} step={0.5} unit="MW/well"
+                      hint="Conventional hydrothermal: 3–8 MW/well. Fervo next-gen: ~10–20. Superhot rock or supercritical concepts: 50–200+." />
                     <ParamSlider label="Makeup wells over life" value={geo.makeupWells} accent="geothermal"
                       onChange={(v) => setGeo({ ...geo, makeupWells: v })}
                       min={0} max={20} step={1} unit="wells"

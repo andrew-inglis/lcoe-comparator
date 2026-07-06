@@ -36,6 +36,7 @@ export interface GeothermalInputs {
   overnightCapex: number;          // $/kW (surface plant, excl. drilling)
   drillingCostPerWell: number;     // $M per well
   wellsRequired: number;           // production + injection
+  capacityPerWellMW: number;       // MWe delivered per well (net) — drives total capacity
   reservoirSuccessRate: number;    // 0..1 (probability wells produce)
   contingency: number;             // %
   fixedOM: number;                 // $/kW-yr
@@ -44,7 +45,7 @@ export interface GeothermalInputs {
   capacityFactor: number;          // 0..1 (typically 0.85-0.95)
   resourceDeclineRate: number;     // %/yr thermal decline
   economicLifeYears: number;
-  netCapacityMW: number;
+  netCapacityMW: number;           // derived = wellsRequired * capacityPerWellMW (kept for display)
 }
 
 export interface FinancialInputs {
@@ -362,18 +363,19 @@ export const DEFAULT_NUCLEAR: NuclearInputs = {
 };
 
 export const DEFAULT_GEOTHERMAL: GeothermalInputs = {
-  overnightCapex: 3500,       // surface plant
-  drillingCostPerWell: 8,     // $M per well (EGS mid)
-  wellsRequired: 12,          // prod + injection
+  overnightCapex: 3500,        // surface plant
+  drillingCostPerWell: 8,      // $M per well (EGS mid)
+  wellsRequired: 12,           // prod + injection
+  capacityPerWellMW: 4.2,      // MW / well (12 wells → ~50 MW plant)
   reservoirSuccessRate: 0.75,
   contingency: 20,
   fixedOM: 140,
   variableOM: 3.0,
-  makeupWells: 4,             // over 30 yr life
+  makeupWells: 4,              // over 30 yr life
   capacityFactor: 0.90,
-  resourceDeclineRate: 2.5,   // %/yr
+  resourceDeclineRate: 2.5,    // %/yr
   economicLifeYears: 30,
-  netCapacityMW: 50,
+  netCapacityMW: 50.4,          // = wellsRequired * capacityPerWellMW
 };
 
 export const DEFAULT_FINANCIAL: FinancialInputs = {
